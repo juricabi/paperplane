@@ -1,0 +1,19 @@
+Origin: ours (PaperPlane).
+With G_FOG the RSP only writes the fog into the shade's alpha. The fog colour comes in when the blender mixes it by
+that alpha (P is the fog colour, A the shade's alpha), in either cycle. gln64 fogged everything drawn with G_FOG set,
+as in Iggy's Reckin' Balls, Deadly Arts, Turok 2 and Hey You, Pikachu!.
+
+--- a/gles2n64/src/Combiner_gles2n64.c
++++ b/gles2n64/src/Combiner_gles2n64.c
+@@ -269,7 +269,10 @@ void Combiner_Set(uint64_t mux, int flags)
+    if (flags == -1)
+    {
+       flags = 0;
+-      if ((gSP.geometryMode & G_FOG))
++      /* G_FOG only puts the fog into the shade's alpha; the blender decides if the fog colour is mixed in by it. */
++      if ((gSP.geometryMode & G_FOG)
++            && ((gDP.otherMode.c1_m1a == 3 && gDP.otherMode.c1_m1b == 2)
++               || (gDP.otherMode.cycleType == G_CYC_2CYCLE && gDP.otherMode.c2_m1a == 3 && gDP.otherMode.c2_m1b == 2)))
+          flags |= SC_FOGENABLED;
+ 
+       if ((gDP.otherMode.alphaCompare == G_AC_THRESHOLD) && !(gDP.otherMode.alphaCvgSel))

@@ -62,6 +62,134 @@
         "by": "ours"
       },
       "what": "gles2n64 gles2n64_rsp.c: a matrix stack of size 0 has the usual limit of 32, as in Glide64 and GLideN64"
+    },
+    {
+      "file": "0007-both-sides-of-raw-rdp-triangles.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 gDP_gles2n64.c, RDP.c: raw RDP triangles with their long edge on the other side are drawn"
+    },
+    {
+      "file": "0008-fog-where-the-blender-takes-it.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 Combiner_gles2n64.c: the fog colour is mixed in only when the blender asks for it"
+    },
+    {
+      "file": "0009-fog-leaves-alpha-alone.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 ShaderCombiner.c: fog changes the colour only, not the alpha that the alpha test and the blending use"
+    },
+    {
+      "file": "0010-fog-of-raw-rdp-triangles.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 gDP_gles2n64.c, OpenGL.c, OpenGL.h, ShaderCombiner.c: raw RDP triangles take their fog from the shade's alpha"
+    },
+    {
+      "file": "0011-no-fog-behind-the-camera.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 ShaderCombiner.c: a corner behind the camera has the least fog, not the most"
+    },
+    {
+      "file": "0012-a-scene-drawn-back-to-the-screen.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 OpenGL.c, OpenGL.h, gDP_gles2n64.c: a scene drawn back to the screen comes from the frame buffer (Quake under water, Mickey's Speedway USA)"
+    },
+    {
+      "file": "0013-yoshis-story-menus-have-a-sky.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 OpenGL.c: Yoshi's Story's rectangles for the screen are drawn, and only those for its 8 bit buffer copied"
+    },
+    {
+      "file": "0014-the-viewports-depth-range.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 OpenGL.c: the viewport's depth range is used (Quake's weapon was hidden by walls)"
+    },
+    {
+      "file": "0015-rectangles-keep-their-depth.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 OpenGL.c: rectangles are drawn at the depth the game gives them"
+    },
+    {
+      "file": "0016-a-picture-copied-as-memory.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 gSP_gles2n64.c: Resident Evil 2's pictures are drawn with the screen's width, and its depth values not as a picture"
+    },
+    {
+      "file": "0017-backgrounds-from-rdram.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 Textures.c: S2DEX backgrounds are read from RDRAM; they were black"
+    },
+    {
+      "file": "0018-a-texture-s-record-starts-at-zero.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 Textures.c: a background's record has no left over mip levels, with which it was black"
+    },
+    {
+      "file": "0019-s2dex-status-starts-at-zero.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 gles2n64_rsp.c: S2DEX's status words start each task at zero, so its textures are loaded"
+    },
+    {
+      "file": "0020-s2dex-loads-a-texture-and-draws-a-rectangle.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 S2DEX.c, gSP.h: S2DEX's G_OBJ_LDTX_RECT draws a rectangle, not a sprite"
+    },
+    {
+      "file": "0021-a-palette-is-known-by-all-its-colours.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 gDP_gles2n64.c: a palette's checksum covers all 16 colours, not two"
+    },
+    {
+      "file": "0022-f3dlp-rej-holds-80-vertices.patch",
+      "fuzz": 0,
+      "origin": {
+        "by": "ours"
+      },
+      "what": "gles2n64 OpenGL.h: room for the 80 vertices of F3DLP.Rej (Quake II)"
     }
   ],
   "build": {

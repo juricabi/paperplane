@@ -1,0 +1,16 @@
+Origin: ours (PaperPlane).
+A background's record never got its number of mip levels (max_level), and the record is from malloc(). With another
+value than 0 there the background was filtered as a texture with mip levels that it does not have, which OpenGL ES
+shows black: from one run to the next other backgrounds were missing in Kirby 64 and Pokemon Puzzle League.
+
+--- a/gles2n64/src/Textures.c
++++ b/gles2n64/src/Textures.c
+@@ -558,7 +558,7 @@ CachedTexture *TextureCache_AddTop(void)
+          TextureCache_Remove( cache.dummy->higher );
+    }
+ 
+-   newtop = (CachedTexture*)malloc( sizeof( CachedTexture ) );
++   newtop = (CachedTexture*)calloc( 1, sizeof( CachedTexture ) );
+ 
+    glGenTextures( 1, &newtop->glName );
+ 

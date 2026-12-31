@@ -1,0 +1,17 @@
+Origin: ours (PaperPlane).
+In Yoshi's Story a textured rectangle is copied to the console's RAM byte by byte and not drawn: that is for the
+levels, whose background the game puts together in a buffer of 8 bits per pixel. The rectangles of the menus' sky,
+which go to the screen (16 bits), were lost the same way.
+
+--- a/gles2n64/src/OpenGL.c
++++ b/gles2n64/src/OpenGL.c
+@@ -1004,7 +1004,8 @@ static bool texturedRectBGCopy(const struct TexturedRectParams *_params)
+    uint8_t *texaddr, *fbaddr;
+    uint32_t y, width, tex_width, uly, lry;
+    float flry;
+-	if (GBI_GetCurrentMicrocodeType() != S2DEX)
++	/* The copy is of bytes: for the 8 bit buffer the levels' backgrounds are put together in, not for the screen. */
++	if (GBI_GetCurrentMicrocodeType() != S2DEX || gDP.colorImage.size != G_IM_SIZ_8b)
+ 		return false;
+ 
+ 	flry = _params->lry;

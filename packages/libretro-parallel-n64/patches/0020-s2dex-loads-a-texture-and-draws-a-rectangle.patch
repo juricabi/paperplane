@@ -1,0 +1,25 @@
+Origin: ours (PaperPlane).
+The S2DEX command that loads a texture and draws a rectangle drew a sprite, which goes through the object matrix. The
+function for the rectangle was there and not used. Neon Genesis Evangelion draws with it.
+
+--- a/gles2n64/src/S2DEX.c
++++ b/gles2n64/src/S2DEX.c
+@@ -73,7 +73,7 @@ void S2DEX_Obj_LdTx_Sprite( uint32_t w0, uint32_t w1 )
+ 
+ void S2DEX_Obj_LdTx_Rect( uint32_t w0, uint32_t w1 )
+ {
+-	gln64gSPObjLoadTxSprite( w1 );
++	gln64gSPObjLoadTxRect( w1 );
+ }
+ 
+ void S2DEX_Obj_LdTx_Rect_R( uint32_t w0, uint32_t w1 )
+--- a/gles2n64/src/gSP.h
++++ b/gles2n64/src/gSP.h
+@@ -72,6 +72,7 @@ void gln64gSPObjRectangleR(uint32_t _sp);
+ void gln64gSPObjSprite( uint32_t sp );
+ void gln64gSPObjLoadTxtr( uint32_t tx );
+ void gln64gSPObjLoadTxSprite( uint32_t txsp );
++void gln64gSPObjLoadTxRect( uint32_t txsp );
+ void gln64gSPObjLoadTxRectR( uint32_t txsp );
+ void gln64gSPBgRect1Cyc( uint32_t bg );
+ void gln64gSPBgRectCopy( uint32_t bg );

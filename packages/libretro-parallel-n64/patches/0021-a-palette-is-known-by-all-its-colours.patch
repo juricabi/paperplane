@@ -1,0 +1,24 @@
+Origin: ours (PaperPlane).
+A palette's checksum covered 16 bytes of the texture memory, where each colour has 8: the first two of its 16 colours.
+A palette that differs in the others was taken for the old one, and its textures kept their old colours (Flying
+Dragon).
+
+--- a/gles2n64/src/gDP_gles2n64.c
++++ b/gles2n64/src/gDP_gles2n64.c
+@@ -702,8 +702,14 @@ void gln64gDPLoadTLUT( uint32_t tile, uint32_t uls, uint32_t ult, uint32_t lrs,
+ 			dest += 4;
+ 		}
+ 
+-      /* TODO/FIXME - should be CRC_CalculatePalette here instead */
+-		gDP.paletteCRC16[pal] = Hash_Calculate(0xFFFFFFFF, &TMEM[256 + (pal << 4)], 16);
++      {
++         /* All 16 colours: each is the first half word of a TMEM word. */
++         uint16_t palette[16];
++
++         for (j = 0; j < 16; ++j)
++            palette[j] = *(uint16_t*)&TMEM[256 + (pal << 4) + j];
++         gDP.paletteCRC16[pal] = Hash_Calculate(0xFFFFFFFF, palette, sizeof(palette));
++      }
+ 		++pal;
+ 	}
+ 

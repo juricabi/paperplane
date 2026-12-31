@@ -1,0 +1,16 @@
+Origin: ours (PaperPlane).
+The blender mixes the fog into the colour; the alpha test sees the pixel's own alpha. gln64 mixed the fog colour's
+alpha into it, so an alpha test threw away what is deep in fog (holes in the walls of Doom 64), and a blended surface
+changed its strength.
+
+--- a/gles2n64/src/ShaderCombiner.c
++++ b/gles2n64/src/ShaderCombiner.c
+@@ -388,7 +388,7 @@ static ShaderProgram *ShaderCombiner_Compile(DecodedMux *dmux, int flags)
+    //fog
+    if (flags&SC_FOGENABLED)
+    {
+-      buffer += sprintf(buffer, "gl_FragColor = mix(gl_FragColor, uFogColor, vFactor); \n");
++      buffer += sprintf(buffer, "gl_FragColor.rgb = mix(gl_FragColor.rgb, uFogColor.rgb, vFactor); \n");
+    }
+ 
+    //alpha function

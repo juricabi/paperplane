@@ -1,0 +1,15 @@
+Origin: ours (PaperPlane).
+The microcode F3DLP.Rej holds up to 80 vertices, the others 64 at most. gln64 left out every load that goes past 64,
+and with it a part of the figure in Quake II's menu.
+
+--- a/gles2n64/src/OpenGL.h
++++ b/gles2n64/src/OpenGL.h
+@@ -46,7 +46,7 @@ extern "C" {
+ #define BLEND_XLU               0x0040
+ #define BLEND_MEM_ALPHA_IN      0x4044  //  Mem * AIn + Mem * AMem
+ 
+-#define INDEXMAP_SIZE 64
++#define INDEXMAP_SIZE 80 /* the most a microcode holds: F3DLP.Rej */
+ #define VERTBUFF_SIZE 256
+ #define ELEMBUFF_SIZE 1024
+ 

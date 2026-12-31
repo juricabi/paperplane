@@ -1,0 +1,16 @@
+Origin: ours (PaperPlane).
+UnswapCopyWrap() takes a mask for its fifth argument. It was given the size of the RAM, 0x800000, so every byte of a
+background was written to the first byte of the buffer, and the picture was black or what the buffer held before:
+Yoshi's Story, Glover, Kirby 64, StarCraft 64 and others.
+
+--- a/gles2n64/src/Textures.c
++++ b/gles2n64/src/Textures.c
+@@ -761,7 +761,7 @@ static void _loadBackground( CachedTexture *pTexture )
+ 	pSwapped = (uint8_t*)texture_scratch(1, numBytes);
+ 	if (pSwapped == NULL)
+ 		return;
+-	UnswapCopyWrap(gfx_info.RDRAM, gSP.bgImage.address, pSwapped, 0, RDRAMSize, numBytes);
++	UnswapCopyWrap(gfx_info.RDRAM, gSP.bgImage.address, pSwapped, 0, 0xffffffff /* a mask */, numBytes);
+ 	pDest = (uint32_t*)texture_scratch(0, pTexture->textureBytes);
+ 	if (pDest == NULL)
+ 		return;

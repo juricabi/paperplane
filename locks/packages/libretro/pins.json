@@ -166,11 +166,11 @@
    },
    "libretro-parallel-n64": {
     "rk3326": {
-     "sha256": "a0d6577d82c98dc2e067e2ee78e474c28156331705829c073812e13d7fc65a6a",
+     "sha256": "4283f032b347cd38ddc7a3c853ab7436d13cef1f1ec8b63e973530177d7ac219",
      "bytes": 3998928
     },
     "h700": {
-     "sha256": "b1ae045e7569a6b053e3d378ffa74006c8b2c8793afc26192b3cac0efdae9fd7",
+     "sha256": "a6d6f2bfd904b3a6dace34b0bd72e60109fcd761d2c74582657db3690e09a5a2",
      "bytes": 3998928
     }
    },

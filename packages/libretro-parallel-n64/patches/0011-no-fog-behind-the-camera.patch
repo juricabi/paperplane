@@ -1,0 +1,16 @@
+Origin: ours (PaperPlane).
+The fog of a corner behind the camera came from z / w with a negative w, which is large, and so was the fog: the
+ground at one's feet had the fog's colour (Turok - Dinosaur Hunter, F-Zero X, Doom 64). Such a corner is nearer than
+all one sees and gets the least fog, as in GLideN64 (glsl_CombinerProgramBuilder.cpp, aPosition.z < -aPosition.w).
+
+--- a/gles2n64/src/ShaderCombiner.c
++++ b/gles2n64/src/ShaderCombiner.c
+@@ -95,7 +95,7 @@ const char * _vertfog = "                                   \n"\
+ "if (uEnableFog)                                            \n"\
+ "{                                                          \n"\
+ "vFactor = (uFogOffset < -500.0) ? aColor.a :               \n"\
+-"   max(-1.0, aPosition.z / aPosition.w)                    \n"\
++"   (aPosition.z < -aPosition.w ? -1.0 : aPosition.z / aPosition.w) \n"\
+ "   * uFogScale + uFogOffset;                          \n"\
+ "vFactor = clamp(vFactor, 0.0, 1.0);                        \n"\
+ "}                                                          \n";

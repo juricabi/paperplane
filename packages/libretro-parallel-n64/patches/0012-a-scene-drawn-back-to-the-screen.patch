@@ -1,0 +1,307 @@
+Origin: ours (PaperPlane).
+Quake under water and Mickey's Speedway USA draw a scene into a buffer of its own and then to the screen as a texture,
+in strips or as a mesh, to make it wave. The scene is in the frame buffer only, but the texture was read from the
+console's RAM: Quake's was black, Mickey's white. When a texture comes from the colour image that was drawn before the
+present one, of the same width and with 16 bits, it is taken from a copy of the frame buffer. One copy is made per
+scene, and only in games that read one back. A draw with an alpha test is left as it was, as the copy has no alpha.
+
+--- a/gles2n64/src/OpenGL.c
++++ b/gles2n64/src/OpenGL.c
+@@ -102,6 +102,155 @@ void OGL_UpdateScale(void)
+    }
+ }
+ 
++/* A game may draw its scene into a buffer of its own and then to the screen as a texture, in the same frame. The
++ * scene is in the frame buffer, not in RDRAM: when the first part of it is drawn, and nothing else was since the game
++ * changed buffers, the frame buffer is that scene. It is kept in a texture for the other parts. */
++static struct
++{
++   uint32_t address, width, size;             /* the colour image before the present one */
++   uint32_t now_address, now_width, now_size; /* the present one */
++   bool drawn, now_drawn;                     /* something was drawn into it */
++   bool copied, other;                        /* since the change: the copy is made; something else was drawn */
++   uint8_t wanted;                            /* a scene was read back too late lately: copy the next ones in time */
++   bool loaded, block;                        /* a part of it is loaded, at tmem: from this row and column on */
++   uint32_t tmem, row, col;
++   GLuint texture;
++   GLsizei w, h;
++} scene;
++
++void OGL_SceneColorImage(uint32_t address, uint32_t width, uint32_t size)
++{
++   if (address != scene.now_address)
++   {
++      scene.address   = scene.now_address;
++      scene.width     = scene.now_width;
++      scene.size      = scene.now_size;
++      scene.drawn     = scene.now_drawn;
++      scene.now_drawn = scene.copied = scene.other = scene.loaded = false;
++      if (scene.wanted)
++         scene.wanted--;
++   }
++   scene.now_address = address;
++   scene.now_width   = width;
++   scene.now_size    = size;
++}
++
++/* A texture's load. width: the image's (LoadTile), or 0 (LoadBlock: whole lines, the tile that draws tells). */
++void OGL_SceneLoad(uint32_t tmem, uint32_t address, uint32_t width, uint32_t size, uint32_t uls, uint32_t ult)
++{
++   uint32_t offset;
++
++   if (tmem == scene.tmem)
++      scene.loaded = false;
++   if (!scene.drawn || size != G_IM_SIZ_16b || scene.size != G_IM_SIZ_16b || scene.now_size != G_IM_SIZ_16b)
++      return;
++   if (scene.width != gln64VI.width || scene.now_width != gln64VI.width || (width && width != scene.width))
++      return;
++   if (address < scene.address || address >= scene.address + scene.width * gln64VI.height * 2)
++      return;
++   offset       = (address - scene.address) / 2;
++   scene.row    = offset / scene.width + ult;
++   scene.col    = offset % scene.width + uls;
++   scene.tmem   = tmem;
++   scene.block  = !width;
++   scene.loaded = true;
++}
++
++/* The copy of the scene into the first texture unit, made when it is not there yet. */
++static void OGL_SceneBind(void)
++{
++   const GLsizei w = OGL_GetScreenWidth(), h = OGL_GetScreenHeight();
++
++   glActiveTexture(GL_TEXTURE0);
++   if (!scene.texture)
++   {
++      glGenTextures(1, &scene.texture);
++      scene.w = scene.h = 0;
++   }
++   glBindTexture(GL_TEXTURE_2D, scene.texture);
++   if (scene.w != w || scene.h != h)
++   {
++      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
++      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++      scene.w      = w;
++      scene.h      = h;
++      scene.copied = false;
++   }
++   if (!scene.copied)
++   {
++      glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, OGL_GetHeightOffset(), w, h);
++      scene.copied = true;
++   }
++}
++
++/* The texture cache takes its own texture for bound. */
++static void OGL_SceneUnbind(void)
++{
++   glActiveTexture(GL_TEXTURE0);
++   glBindTexture(GL_TEXTURE_2D, cache.current[0] ? cache.current[0]->glName : 0);
++}
++
++/* Something else than the scene is drawn, or the screen cleared: the frame buffer is no longer the scene alone. */
++static void OGL_SceneOther(void)
++{
++   if (!scene.other && !scene.copied && scene.drawn && scene.wanted && scene.width == gln64VI.width)
++   {
++      OGL_SceneBind();
++      OGL_SceneUnbind();
++   }
++   scene.other = true;
++}
++
++/* Does the first texture come from the scene? Then the copy of it is in the first texture unit. */
++static bool OGL_ScenePart(void)
++{
++   const struct gDPTile *tile = gSP.textureTile[0];
++
++   /* The copy has no alpha, which an alpha test needs (Mario Tennis cuts out its players for "VS"). */
++   if (!scene.loaded || gDP.otherMode.alphaCompare != G_AC_NONE || !tile || tile->tmem != scene.tmem
++         || !cache.current[0] || !scProgramCurrent->usesT0)
++      return false;
++   if (tile->size != G_IM_SIZ_16b || tile->format != G_IM_FMT_RGBA || (scene.block && tile->line * 4 != scene.width))
++      return false;
++   if (scene.other && !scene.copied)
++   {
++      scene.wanted = 120; /* too late this time */
++      return false;
++   }
++   if (scene.wanted)
++      scene.wanted = 120;
++   OGL_SceneBind();
++   return true;
++}
++
++/* Triangles: the vertex shader's own formula, with the lines counted from the bottom. */
++static bool OGL_SceneTriangles(void)
++{
++   const bool part = OGL_ScenePart();
++
++   if (part)
++   {
++      SC_ForceUniform2f(uCacheScale[0], gln64VI.rwidth, -gln64VI.rheight);
++      SC_ForceUniform2f(uCacheOffset[0], (float)scene.col, (float)scene.row - gln64VI.height);
++   }
++   else
++      OGL_SceneOther();
++   scene.now_drawn = true;
++   return part;
++}
++
++static void OGL_SceneTrianglesEnd(bool part)
++{
++   if (!part)
++      return;
++   SC_ForceUniform2f(uCacheScale[0], cache.current[0]->scaleS, cache.current[0]->scaleT);
++   SC_ForceUniform2f(uCacheOffset[0], cache.current[0]->offsetS, cache.current[0]->offsetT);
++   OGL_SceneUnbind();
++}
++
+ uint32_t OGL_GetScreenWidth(void)
+ {
+    return config.screen.width;
+@@ -553,6 +702,9 @@ void OGL_DrawLLETriangle(uint32_t _numVtx)
+ 	if (_numVtx == 0)
+ 		return;
+ 
++	OGL_SceneOther();
++	scene.now_drawn = true;
++
+ 	gSP.changed &= ~CHANGED_GEOMETRYMODE; // Don't update cull mode
+ 	OGL_prepareDrawTriangle(false);
+ 	if (OGL.fogShade && (scProgramCurrent->flags & SC_FOGENABLED))
+@@ -659,12 +811,16 @@ void OGL_DrawDMATriangles(uint32_t _numVtx)
+ 
+ void OGL_DrawTriangles(void)
+ {
++   bool part;
++
+    if (OGL.triangles.num == 0)
+       return;
+ 
+    OGL_prepareDrawTriangle(false);
+ 
++   part = OGL_SceneTriangles();
+    glDrawElements(GL_TRIANGLES, OGL.triangles.num, GL_UNSIGNED_BYTE, OGL.triangles.elements);
++   OGL_SceneTrianglesEnd(part);
+    OGL.triangles.num = 0;
+ }
+ 
+@@ -701,6 +857,8 @@ void OGL_DrawRect( int ulx, int uly, int lrx, int lry, float *color)
+    float scaleX, scaleY, Z, W;
+    bool updateArrays;
+ 
++   OGL_SceneOther();
++
+    gSP.changed &= ~CHANGED_GEOMETRYMODE; // Don't update cull mode
+    if (gSP.changed || gDP.changed)
+       _updateStates();
+@@ -914,11 +1072,27 @@ bool texturedRectMonochromeBackground(const struct TexturedRectParams * _params)
+ // Return true if actuial rendering is not necessary
+ bool(*texturedRectSpecial)(const struct TexturedRectParams * _params) = NULL;
+ 
++/* The rectangle in the copy of the scene. */
++static bool OGL_SceneRect(const struct TexturedRectParams *_params)
++{
++   float s, t;
++
++   if (_params->flip || !OGL_ScenePart())
++      return false;
++   s = scene.col - gSP.textureTile[0]->fuls;
++   t = scene.row - gSP.textureTile[0]->fult;
++   OGL.rect[0].s0 = (_params->uls * cache.current[0]->shiftScaleS + s) * gln64VI.rwidth;
++   OGL.rect[0].t0 = 1.0f - (_params->ult * cache.current[0]->shiftScaleT + t) * gln64VI.rheight;
++   OGL.rect[3].s0 = ((_params->lrs + 1.0f) * cache.current[0]->shiftScaleS + s) * gln64VI.rwidth;
++   OGL.rect[3].t0 = 1.0f - ((_params->lrt + 1.0f) * cache.current[0]->shiftScaleT + t) * gln64VI.rheight;
++   return true;
++}
++
+ void OGL_DrawTexturedRect(const struct TexturedRectParams *_params)
+ {
+    struct FrameBuffer *pCurrentBuffer;
+    float scaleX, scaleY, Z, W;
+-   bool updateArrays;
++   bool updateArrays, part;
+ 
+    if (gSP.changed || gDP.changed)
+       _updateStates();
+@@ -1045,6 +1219,11 @@ void OGL_DrawTexturedRect(const struct TexturedRectParams *_params)
+       OGL.rect[3].t1 *= cache.current[1]->scaleT;
+    }
+ 
++   part = OGL_SceneRect(_params);
++   if (!part)
++      OGL_SceneOther();
++   scene.now_drawn = true;
++
+    if (gDP.otherMode.cycleType == G_CYC_COPY)
+    {
+       glActiveTexture(GL_TEXTURE0);
+@@ -1087,6 +1266,8 @@ void OGL_DrawTexturedRect(const struct TexturedRectParams *_params)
+ #endif
+ 
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++   if (part)
++      OGL_SceneUnbind();
+ 	gSP.changed |= CHANGED_GEOMETRYMODE | CHANGED_VIEWPORT;
+ }
+ 
+@@ -1110,6 +1291,7 @@ void OGL_ClearDepthBuffer(bool _fullsize)
+ 
+ void OGL_ClearColorBuffer(float *color)
+ {
++   OGL_SceneOther();
+ 	glDisable( GL_SCISSOR_TEST );
+ 
+    glClearColor( color[0], color[1], color[2], color[3] );
+@@ -1175,6 +1357,7 @@ void _setSpecialTexrect(void)
+ bool OGL_Start(void)
+ {
+    float f;
++   memset(&scene, 0, sizeof scene); /* its texture went with the context */
+    _initStates();
+ 	_setSpecialTexrect();
+ 
+--- a/gles2n64/src/OpenGL.h
++++ b/gles2n64/src/OpenGL.h
+@@ -112,6 +112,10 @@ void OGL_DrawTexturedRect(const struct TexturedRectParams *_params);
+ void OGL_UpdateFrameTime();
+ void OGL_UpdateScale();
+ 
++/* The game's colour image, and a texture's load: see scene in OpenGL.c. */
++void OGL_SceneColorImage(uint32_t address, uint32_t width, uint32_t size);
++void OGL_SceneLoad(uint32_t tmem, uint32_t address, uint32_t width, uint32_t size, uint32_t uls, uint32_t ult);
++
+ void OGL_ClearDepthBuffer(bool _fullsize);
+ void OGL_ClearColorBuffer(float *color);
+ void OGL_ResizeWindow(int x, int y, int width, int height);
+--- a/gles2n64/src/gDP_gles2n64.c
++++ b/gles2n64/src/gDP_gles2n64.c
+@@ -174,6 +174,7 @@ void gln64gDPSetColorImage( uint32_t format, uint32_t size, uint32_t width, uint
+          gDP.colorImage.height = height;
+    }
+ 
++   OGL_SceneColorImage(addr, width, size);
+    gDP.colorImage.format  = format;
+    gDP.colorImage.size    = size;
+    gDP.colorImage.width   = width;
+@@ -497,6 +498,8 @@ void gln64gDPLoadTile(uint32_t tile, uint32_t uls, uint32_t ult, uint32_t lrs, u
+ 	gln64gDPSetTileSize( tile, uls, ult, lrs, lrt );
+ 	gDP.loadTile = &gDP.tiles[tile];
+ 	gDP.loadTile->loadType = LOADTYPE_TILE;
++	OGL_SceneLoad(gDP.loadTile->tmem, gDP.textureImage.address, gDP.textureImage.width, gDP.textureImage.size,
++		gDP.loadTile->uls, gDP.loadTile->ult);
+ 	gDP.loadTile->imageAddress = gDP.textureImage.address;
+ 
+ 	width  = (gDP.loadTile->lrs - gDP.loadTile->uls + 1) & 0x03FF;
+@@ -614,6 +617,7 @@ void gln64gDPLoadBlock(uint32_t tile, uint32_t uls, uint32_t ult, uint32_t lrs,
+ 	gln64gDPSetTileSize( tile, uls, ult, lrs, dxt );
+ 	gDP.loadTile = &gDP.tiles[tile];
+ 	gDP.loadTile->loadType = LOADTYPE_BLOCK;
++	OGL_SceneLoad(gDP.loadTile->tmem, gDP.textureImage.address, 0, gDP.textureImage.size, 0, 0);
+ 
+ 	if (gSP.DMAOffsets.tex_offset != 0) {
+ 		if (gSP.DMAOffsets.tex_shift % (((lrs>>2) + 1) << 3)) {

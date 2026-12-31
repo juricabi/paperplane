@@ -1,0 +1,24 @@
+Origin: ours (PaperPlane).
+A rectangle's four corners got a depth, but only x and y were handed to OpenGL, so each lay in the middle of the range
+whatever depth the game had set (G_ZS_PRIM): the backdrop of Deadly Arts covered the fight's room.
+
+--- a/gles2n64/src/OpenGL.c
++++ b/gles2n64/src/OpenGL.c
+@@ -885,7 +885,7 @@ void OGL_DrawRect( int ulx, int uly, int lrx, int lry, float *color)
+    if (updateArrays)
+    {
+       glVertexAttrib4f(SC_POSITION, 0, 0, gSP.viewport.nearz, 1.0);
+-      glVertexAttribPointer(SC_POSITION, 2, GL_FLOAT, GL_FALSE, sizeof(GLVertex), &OGL.rect[0].x);
++      glVertexAttribPointer(SC_POSITION, 4, GL_FLOAT, GL_FALSE, sizeof(GLVertex), &OGL.rect[0].x);
+       OGL.renderState = RS_RECT;
+    }
+ 
+@@ -1119,7 +1119,7 @@ void OGL_DrawTexturedRect(const struct TexturedRectParams *_params)
+    if (updateArrays)
+    {
+       glVertexAttrib4f(SC_COLOR, 0, 0, 0, 0);
+-      glVertexAttribPointer(SC_POSITION, 2, GL_FLOAT, GL_FALSE, sizeof(GLVertex), &OGL.rect[0].x);
++      glVertexAttribPointer(SC_POSITION, 4, GL_FLOAT, GL_FALSE, sizeof(GLVertex), &OGL.rect[0].x);
+       glVertexAttribPointer(SC_TEXCOORD0, 2, GL_FLOAT, GL_FALSE, sizeof(GLVertex), &OGL.rect[0].s0);
+       glVertexAttribPointer(SC_TEXCOORD1, 2, GL_FLOAT, GL_FALSE, sizeof(GLVertex), &OGL.rect[0].s1);
+    }

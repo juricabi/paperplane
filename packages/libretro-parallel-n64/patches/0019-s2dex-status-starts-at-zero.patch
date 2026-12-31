@@ -1,0 +1,17 @@
+Origin: ours (PaperPlane).
+S2DEX remembers in four status words which textures it has loaded. They are in the microcode's data, which the RSP
+loads anew for each task; GLideN64 (RSP.c) and Angrylion's front end set them to 0 there. gln64 kept them from the
+last task (StarCraft 64, Neon Genesis Evangelion, Bomberman 64 - The Second Attack!, Yoshi's Story), so a texture
+could be left out that was no longer loaded. The pictures compared did not change with it.
+
+--- a/gles2n64/src/gles2n64_rsp.c
++++ b/gles2n64/src/gles2n64_rsp.c
+@@ -51,6 +51,8 @@ void RSP_ProcessDList(void)
+    gSP.matrix.stackSize = MIN( 32, *(uint32_t*)&gfx_info.DMEM[0x0FE4] >> 6 );
+    if (gSP.matrix.stackSize == 0) /* as in Glide64: with 0 the check in gln64gSPMatrix() lets every push through */
+       gSP.matrix.stackSize = 32;
++   /* S2DEX's status words are in its data, which is loaded anew for each task. */
++   gSP.status[0] = gSP.status[1] = gSP.status[2] = gSP.status[3] = 0;
+    gSP.matrix.modelViewi = 0;
+    gSP.changed &= ~CHANGED_CPU_FB_WRITE;
+    gSP.changed |= CHANGED_MATRIX;

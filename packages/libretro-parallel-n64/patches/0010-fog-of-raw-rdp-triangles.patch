@@ -1,0 +1,68 @@
+Origin: ours (PaperPlane).
+In a raw RDP triangle the fog is already in the shade's alpha: the game's microcode has put it there. gln64 reckoned
+it from the depth with the fog of the last display list, or left it out (Hybrid Heaven was too bright). A triangle
+without shade has an alpha of 0 there, so no fog.
+
+--- a/gles2n64/src/OpenGL.c
++++ b/gles2n64/src/OpenGL.c
+@@ -555,6 +555,12 @@ void OGL_DrawLLETriangle(uint32_t _numVtx)
+ 
+ 	gSP.changed &= ~CHANGED_GEOMETRYMODE; // Don't update cull mode
+ 	OGL_prepareDrawTriangle(false);
++	if (OGL.fogShade && (scProgramCurrent->flags & SC_FOGENABLED))
++	{
++		glEnableVertexAttribArray(SC_COLOR);
++		SC_ForceUniform1f(uFogOffset, -1000.0f); /* see _vertfog */
++		gSP.changed |= CHANGED_FOGPOSITION;
++	}
+ 	glDisable(GL_CULL_FACE);
+ 
+ 	pCurrentBuffer = FrameBuffer_GetCurrent();
+--- a/gles2n64/src/OpenGL.h
++++ b/gles2n64/src/OpenGL.h
+@@ -83,6 +83,7 @@ typedef struct
+     struct triangles_t triangles;
+ 
+     unsigned int    renderState;
++    bool            fogShade; /* a raw triangle with shade is drawn */
+ 
+     GLVertex rect[4];
+ } GLInfo;
+--- a/gles2n64/src/ShaderCombiner.c
++++ b/gles2n64/src/ShaderCombiner.c
+@@ -90,10 +90,12 @@ const char *_vert = "                                       \n"
+ "}                                                          \n"\
+ "                                                           \n";
+ 
++/* An offset no game can set (it is 16 bits / 255) stands for a raw triangle, whose shade alpha is the fog already. */
+ const char * _vertfog = "                                   \n"\
+ "if (uEnableFog)                                            \n"\
+ "{                                                          \n"\
+-"vFactor = max(-1.0, aPosition.z / aPosition.w)             \n"\
++"vFactor = (uFogOffset < -500.0) ? aColor.a :               \n"\
++"   max(-1.0, aPosition.z / aPosition.w)                    \n"\
+ "   * uFogScale + uFogOffset;                          \n"\
+ "vFactor = clamp(vFactor, 0.0, 1.0);                        \n"\
+ "}                                                          \n";
+--- a/gles2n64/src/gDP_gles2n64.c
++++ b/gles2n64/src/gDP_gles2n64.c
+@@ -1302,7 +1302,18 @@ void gln64gDPLLETriangle(uint32_t _w1, uint32_t _w2, int _shade, int _texture, i
+ 	if (_zbuffer != 0)
+ 		gSP.geometryMode |= G_ZBUFFER;
+ 
+-	OGL_DrawLLETriangle(vtx - vtx0);
++	{
++		const uint32_t fog = gSP.geometryMode & G_FOG;
++
++		if (_shade != 0)
++			gSP.geometryMode |= G_FOG;
++		else
++			gSP.geometryMode &= ~G_FOG;
++		OGL.fogShade = _shade != 0;
++		OGL_DrawLLETriangle(vtx - vtx0);
++		OGL.fogShade = false;
++		gSP.geometryMode = (gSP.geometryMode & ~G_FOG) | fog;
++	}
+ 	gSP.textureTile[0] = textureTileOrg[0];
+ 	gSP.textureTile[1] = textureTileOrg[1];
+ }

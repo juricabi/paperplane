@@ -1,0 +1,39 @@
+Origin: ours (PaperPlane).
+The bit of a raw RDP triangle that tells on which side its long edge is, is bit 23 of the first word (Angrylion,
+edgewalker_for_prims(): ewdata[0] & 0x800000). gln64 asked for bit 27, which every triangle command has set, so the
+triangles with the long edge on the other side were cut away: half of the picture in Harvest Moon 64, Army Men -
+Sarge's Heroes 2 and all others that draw this way. The shaded triangle without depth was read as the one with depth
+and took its depth from the next command.
+
+--- a/gles2n64/src/RDP.c
++++ b/gles2n64/src/RDP.c
+@@ -442,7 +442,7 @@ void RDP_TriTxtrZBuff(uint32_t w0, uint32_t w1)
+ 
+ void RDP_TriShade(uint32_t _w0, uint32_t _w1)
+ {
+-	gln64gDPTriShadeZ(_w0, _w1);
++	gln64gDPTriShade(_w0, _w1);
+ }
+ 
+ void RDP_TriShadeZBuff(uint32_t w0, uint32_t w1)
+--- a/gles2n64/src/gDP.h
++++ b/gles2n64/src/gDP.h
+@@ -83,6 +83,7 @@ void gln64gDPNoOp(void);
+ 
+ void gln64gDPTriFill(uint32_t w0, uint32_t w1);
+ void gln64gDPTriFillZ(uint32_t w0, uint32_t w1);
++void gln64gDPTriShade(uint32_t w0, uint32_t w1);
+ void gln64gDPTriShadeZ(uint32_t w0, uint32_t w1);
+ void gln64gDPTriTxtrZ(uint32_t w0, uint32_t w1);
+ void gln64gDPTriTxtr(uint32_t w0, uint32_t w1);
+--- a/gles2n64/src/gDP_gles2n64.c
++++ b/gles2n64/src/gDP_gles2n64.c
+@@ -1037,7 +1037,7 @@ void gln64gDPLLETriangle(uint32_t _w1, uint32_t _w2, int _shade, int _texture, i
+ 	int r, g, b, a, z, s, t, w;
+ 	int drdx = 0, dgdx = 0, dbdx = 0, dadx = 0, dzdx = 0, dsdx = 0, dtdx = 0, dwdx = 0;
+ 	int drde = 0, dgde = 0, dbde = 0, dade = 0, dzde = 0, dsde = 0, dtde = 0, dwde = 0;
+-	int flip = (_w1 & 0x8000000) ? 1 : 0;
++	int flip = (_w1 & 0x800000) ? 1 : 0;
+ 	uint32_t * shade_base = _pRdpCmd + 8;
+ 	uint32_t * texture_base = _pRdpCmd + 8;
+ 	uint32_t * zbuffer_base = _pRdpCmd + 8;
